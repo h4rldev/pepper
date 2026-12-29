@@ -1,0 +1,16 @@
+.direnv
+.cache
+.conjure
+.wrangler
+compile_commands.json
+result
+doc
+
+lib
+bin
+
+# pepper test symlinks
+/client
+/request
+/response
+/url
