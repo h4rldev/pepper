@@ -4,7 +4,7 @@
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs?ref=nixos-unstable";
     htils.url = "github:h4rldev/htils";
-    conjure.url = "github:h4rldev/conjure";
+    conjure.url = "git+https://codeberg.org/h4rl/conjure";
   };
 
   outputs = {
