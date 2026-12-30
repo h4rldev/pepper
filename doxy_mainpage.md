@@ -5,6 +5,38 @@ provides a synchronous call and a polled background client. Responses carry
 the HTTP status, final effective URL, headers parsed by pepper, and raw body
 bytes allocated from caller-owned arenas.
 
+## Overview
+
+Pepper is a focused, embeddable outbound HTTP(S) client for C. Its design goals
+are to keep one concern (HTTP client transport with parsed responses), delegate
+connections, TLS, redirects, timeouts, and wire framing to libcurl, parse HTTP
+status codes and headers in house, use caller-owned arenas for predictable
+lifetimes, and never hide a thread or event loop inside the library.
+
+Key features:
+
+- Synchronous requests: \ref pepper_request_sync wraps the same client path for
+  callers that want one response without managing a client.
+- Asynchronous requests: \ref pepper_client_submit queues one or more requests
+  on a client backed by a libcurl multi handle and returns a nonzero job ID
+  that is unique for the client's lifetime. Requests copy their URL, method,
+  headers, and body before returning, and multiple jobs may be in flight.
+- Polling: \ref pepper_client_poll drives libcurl from the caller's loop and
+  returns at most one \ref pepper_completion_t, carrying the job ID,
+  userdata, status, and response or static error. Zero timeout is
+  non-blocking, and the caller controls when work advances.
+- Cancellation and cleanup: \ref pepper_client_cancel drops a pending job
+  without producing a completion; \ref pepper_client_free abandons pending
+  jobs and releases client state.
+- Arena ownership: the client, per-job scratch copies of request inputs, and
+  successful responses use caller-supplied arenas. Failed calls leave the
+  response arena untouched and zero the output response. A client is
+  single-threaded; separate clients share no mutable state.
+- HTTP handling: GET and custom methods, opt-in redirect following,
+  transparent gzip, deflate, brotli, and zstd decoding, final effective URL
+  reporting, case-insensitive response header lookup, and RFC 3986 URL
+  component encoding.
+
 ## Boundary
 
 Pepper owns outbound HTTP requests only: libcurl handles connections, TLS,
