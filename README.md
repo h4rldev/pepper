@@ -171,6 +171,86 @@ response body transparently. `response.body` holds decoded bytes, bounded by
 `body->len`. Decode failures fail the transfer and leave the response arena
 untouched.
 
+## Parsing response bodies
+
+Pepper returns raw body bytes. Parse them directly on `response.body` with
+htils `json_parse` from `<htils/json.h>` or `xml_parse` from
+`<htils/xml.h>`; pepper has no parser API of its own.
+
+JSON:
+
+```c
+#include <stdio.h>
+
+#include <htils/basictypes.h>
+#include <htils/json.h>
+#include <htils/string.h>
+
+#include <pepper.h>
+
+static b32 parse_json_response(arena_t *arena,
+                               const pepper_response_t *response) {
+  json_error_t err = {0};
+  json_value_t *root = json_parse(arena, response->body, &err);
+  if (!root) {
+    fprintf(stderr, "json parse failed: %s\n", err.message);
+    return false;
+  }
+
+  if (root->type != JSON_OBJECT)
+    return false;
+
+  string_slice name_key = HTILS_STR_SLICE("name");
+  const json_value_t *name = json_object_get(root, &name_key);
+  if (!name || name->type != JSON_STRING)
+    return false;
+
+  printf("name: %.*s\n", (i32)name->as.string.len, name->as.string.base);
+  return true;
+}
+```
+
+XML:
+
+```c
+#include <stdio.h>
+
+#include <htils/basictypes.h>
+#include <htils/string.h>
+#include <htils/xml.h>
+
+#include <pepper.h>
+
+static b32 parse_xml_response(arena_t *arena,
+                              const pepper_response_t *response) {
+  xml_error_t err = {0};
+  xml_node_t *root = xml_parse(arena, response->body, &err);
+  if (!root) {
+    fprintf(stderr, "xml parse failed: %s\n", err.message);
+    return false;
+  }
+
+  string_slice id_key = HTILS_STR_SLICE("id");
+  const string *id = xml_attr(root, &id_key);
+  if (id)
+    printf("id: %.*s\n", (i32)id->len, id->base);
+
+  string_slice status_key = HTILS_STR_SLICE("status");
+  const xml_node_t *status = xml_child(root, &status_key);
+  if (!status || status->type != XML_NODE_ELEMENT ||
+      status->as.element.child_len != 1)
+    return false;
+
+  const string *text = xml_text(status->as.element.children[0]);
+  if (!text)
+    return false;
+
+  printf("status: %.*s\n", (i32)text->len, text->base);
+  return true;
+}
+```
+
+
 ## Errors
 
 Errors are returned through `string *err` or `pepper_completion_t.error` as

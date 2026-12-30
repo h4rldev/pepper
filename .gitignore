@@ -11,6 +11,7 @@ bin
 
 # pepper test symlinks
 /client
+/parsing
 /request
 /response
 /url
